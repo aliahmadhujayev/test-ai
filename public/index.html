@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>test.ai — Universitet Yakuniy Imtihon AI</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="container topbar-inner">
+      <div class="brand" id="brandBtn" role="button" tabindex="0">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">test<span>.ai</span></div>
+          <div class="brand-sub">Yakuniy Imtihon AI Platformasi</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Asosiy bo'limlar">
+        <button class="nav-tab active" data-view="create">Test yaratish</button>
+        <button class="nav-tab" data-view="library">Mening testlarim <span class="badge" id="libraryCountBadge">0</span></button>
+        <button class="nav-tab hidden" data-view="exam" id="examTabBtn">Faol test</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="pill-btn" id="aiSettingsBtn" title="AI provayder va API kalit sozlamalari">
+          <span class="status-dot" id="aiStatusDot"></span>
+          <span id="aiProviderLabel">AI Sozlamalari</span>
+        </button>
+        <button class="icon-btn" id="themeToggleBtn" title="Tungi / Kunduzgi rejim" aria-label="Mavzuni almashtirish">
+          <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- CREATE VIEW -->
+    <section id="view-create" class="view active">
+      <div class="hero-card">
+        <div class="hero-text">
+          <div class="eyebrow">AI TEST KONSTRUKTORI</div>
+          <h1>Imtihon savollarini yuklang — AI to‘g‘ri javob va 3 ta chalg‘ituvchi variant yasaydi</h1>
+          <p>
+            Universitet yakuniy imtihon savollarini fayl (<code>.txt</code>, <code>.docx</code>, <code>.pdf</code>) ko‘rinishida yuklang
+            yoki matnni joylang. Sun’iy intellekt har bir savolning aniq to‘g‘ri javobini topadi va imtihon darajasida
+            <strong>1 ta to‘g‘ri + 3 ta noto‘g‘ri</strong> javob variantini tuzib beradi.
+          </p>
+        </div>
+        <div class="hero-steps">
+          <div class="step-chip"><span>1</span> Savollarni yuklash</div>
+          <div class="step-chip"><span>2</span> AI 1+3 variant tuzadi</div>
+          <div class="step-chip"><span>3</span> Imtihon va tahlil</div>
+        </div>
+      </div>
+
+      <div class="create-grid">
+        <!-- Left column: Upload & Paste -->
+        <div class="card">
+          <div class="card-header">
+            <h2>1. Savollarni yuklash</h2>
+            <button class="ghost-btn" id="loadSampleBtn" type="button">Namuna savollarni yuklash</button>
+          </div>
+
+          <div class="form-row two-col">
+            <label class="field">
+              <span>Test nomi</span>
+              <input type="text" id="testTitleInput" placeholder="Masalan: Algoritmlar — Yakuniy imtihon" />
+            </label>
+            <label class="field">
+              <span>Fan / Yo‘nalish (ixtiyoriy)</span>
+              <input type="text" id="testSubjectInput" placeholder="Masalan: Dasturlash, Iqtisodiyot, Huquq" />
+            </label>
+          </div>
+
+          <div class="dropzone" id="fileDropzone">
+            <input type="file" id="fileInput" accept=".txt,.md,.csv,.json,.html,.htm,.docx,.pdf" hidden />
+            <div class="dropzone-icon">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </div>
+            <div class="dropzone-title">Faylni shu yerga tashlang yoki <button type="button" class="link-btn" id="browseFileBtn">kompyuterdan tanlang</button></div>
+            <div class="dropzone-sub">Qo‘llab-quvvatlanadi: DOCX, PDF, TXT, MD, CSV, JSON</div>
+            <div class="file-status hidden" id="fileStatus"></div>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <span>Yoki savollar matnini bu yerga joylang</span>
+              <span class="hint-text">Har bir savol raqamlangan (1., 2.) yoki alohida qatorda bo‘lishi mumkin</span>
+            </div>
+            <textarea id="rawQuestionsInput" rows="10" placeholder="1. Algoritmning asimptotik murakkabligi nima?
+2. SQL tilida jadvallarni birlashtirish uchun qaysi operator ishlatiladi?
+3. HTTP protokolida resurs yaratilganda qaysi status kod qaytadi?"></textarea>
+          </div>
+
+          <div class="options-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="stripOptionsCheckbox" checked />
+              <span>Eski A/B/C/D variantlarni tozalash (faqat savol matnini qoldirish)</span>
+            </label>
+            <button class="secondary-btn" id="parseTextBtn" type="button">Savollarni ajratib olish</button>
+          </div>
+        </div>
+
+        <!-- Right column: Parsed preview & Generate -->
+        <div class="card">
+          <div class="card-header">
+            <h2>2. Ajratilgan savollar (<span id="parsedCount">0</span>)</h2>
+            <div class="header-actions">
+              <button class="ghost-btn" id="addManualQuestionBtn" type="button">+ Savol qo‘shish</button>
+              <button class="ghost-btn danger-text" id="clearParsedBtn" type="button">Tozalash</button>
+            </div>
+          </div>
+
+          <div class="parsed-list" id="parsedQuestionsList">
+            <div class="empty-state">
+              <p>Hozircha savollar ajratilmagan.</p>
+              <p class="muted">Chap tomondan fayl yuklang, matn kiriting yoki <strong>“Namuna savollarni yuklash”</strong> tugmasini bosing.</p>
+            </div>
+          </div>
+
+          <div class="progress-panel hidden" id="generationProgressPanel">
+            <div class="progress-top">
+              <span id="generationStatusText">AI savollarni tahlil qilmoqda...</span>
+              <strong id="generationPercentText">0%</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="generationProgressFill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="generate-footer">
+            <div class="ai-summary-line" id="generateAiNote">
+              Har bir savol uchun AI <strong>1 ta to‘g‘ri</strong> va <strong>3 ta noto‘g‘ri</strong> javob yaratadi.
+            </div>
+            <button class="primary-btn full-width" id="generateTestBtn" type="button" disabled>
+              AI bilan test yasash
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIBRARY VIEW -->
+    <section id="view-library" class="view">
+      <div class="section-header">
+        <div>
+          <h2>Mening testlarim</h2>
+          <p class="muted">Saqlangan universitet imtihon testlari, natijalar va eksport</p>
+        </div>
+        <button class="primary-btn" id="newTestFromLibraryBtn" type="button">+ Yangi test yaratish</button>
+      </div>
+      <div class="library-grid" id="libraryGrid"></div>
+    </section>
+
+    <!-- EXAM / PRACTICE / RESULTS VIEW -->
+    <section id="view-exam" class="view">
+      <!-- Exam Header Bar -->
+      <div class="exam-toolbar card no-print">
+        <div class="exam-meta">
+          <button class="ghost-btn" id="backToLibraryBtn" type="button">← Orqaga</button>
+          <div>
+            <h2 id="examTitleHeading">Test nomi</h2>
+            <div class="exam-submeta" id="examSubmeta">0 ta savol</div>
+          </div>
+        </div>
+
+        <div class="exam-controls">
+          <div class="segmented" role="group" aria-label="Test rejimi">
+            <button class="seg-btn active" data-mode="practice" id="modePracticeBtn">Mashq (Izohli)</button>
+            <button class="seg-btn" data-mode="exam" id="modeExamBtn">Imtihon</button>
+          </div>
+          <button class="secondary-btn" id="shuffleExamBtn" type="button" title="Savollar va variantlarni aralashtirish">Aralashtirish</button>
+          <button class="secondary-btn" id="exportMenuBtn" type="button">Yuklab olish / Chop etish</button>
+        </div>
+      </div>
+
+      <!-- Active Quiz Layout -->
+      <div class="exam-layout no-print" id="examPlayArea">
+        <aside class="card exam-sidebar">
+          <div class="timer-box hidden" id="timerBox">
+            <div class="timer-label">Qolgan vaqt</div>
+            <div class="timer-value" id="timerValue">30:00</div>
+          </div>
+
+          <div class="sidebar-stats">
+            <div><span class="dot dot-answered"></span> Javob berildi: <strong id="statAnswered">0</strong></div>
+            <div><span class="dot dot-flagged"></span> Belgilangan: <strong id="statFlagged">0</strong></div>
+            <div><span class="dot dot-empty"></span> Qoldi: <strong id="statRemaining">0</strong></div>
+          </div>
+
+          <div class="question-nav-grid" id="questionNavGrid"></div>
+
+          <button class="primary-btn full-width" id="finishExamBtn" type="button">Imtihonni yakunlash</button>
+        </aside>
+
+        <div class="card question-stage">
+          <div class="question-top">
+            <div class="q-badges">
+              <span class="q-index-badge" id="qIndexBadge">Savol 1 / 10</span>
+              <span class="q-topic-badge" id="qTopicBadge">Mavzu</span>
+            </div>
+            <div class="q-actions">
+              <button class="ghost-btn" id="flagQuestionBtn" type="button">Belgilash</button>
+              <button class="ghost-btn" id="editQuestionBtn" type="button">Tahrirlash</button>
+            </div>
+          </div>
+
+          <h3 class="question-text" id="activeQuestionText">Savol matni...</h3>
+
+          <div class="options-list" id="activeOptionsList"></div>
+
+          <div class="explanation-box hidden" id="activeExplanationBox">
+            <div class="explanation-title" id="explanationTitle">Izoh</div>
+            <p id="explanationBody"></p>
+          </div>
+
+          <div class="question-footer">
+            <button class="secondary-btn" id="prevQuestionBtn" type="button">← Oldingi</button>
+            <div class="kbd-hint">Klaviatura: <code>1-4</code> variant, <code>←</code>/<code>→</code> o‘tish</div>
+            <button class="primary-btn" id="nextQuestionBtn" type="button">Keyingi →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results Layout -->
+      <div class="results-area hidden" id="examResultsArea">
+        <div class="card results-hero no-print">
+          <div class="score-circle" id="scoreCircle">
+            <span id="scorePercentLabel">0%</span>
+          </div>
+          <div class="results-summary">
+            <div class="grade-pill" id="gradeLabel">Natija</div>
+            <h2 id="resultsHeadline">Test yakunlandi!</h2>
+            <p id="resultsStatsText">0 ta to‘g‘ri, 0 ta xato, 0 ta javobsiz</p>
+            <div class="results-actions">
+              <button class="primary-btn" id="retryWrongBtn" type="button">Xatolar ustida ishlash</button>
+              <button class="secondary-btn" id="retakeAllBtn" type="button">Qayta topshirish</button>
+              <button class="secondary-btn" id="printResultsBtn" type="button">Chop etish</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card review-card no-print">
+          <div class="card-header">
+            <h3>Savollar tahlili</h3>
+            <div class="segmented" id="reviewFilterGroup">
+              <button class="seg-btn active" data-filter="all">Barchasi</button>
+              <button class="seg-btn" data-filter="wrong">Faqat xatolar</button>
+              <button class="seg-btn" data-filter="correct">To‘g‘rilar</button>
+            </div>
+          </div>
+          <div class="review-list" id="reviewList"></div>
+        </div>
+      </div>
+
+      <!-- Printable Sheet (visible only when printing) -->
+      <div class="print-sheet" id="printSheet"></div>
+    </section>
+  </main>
+
+  <!-- AI SETTINGS MODAL -->
+  <div class="modal-backdrop hidden" id="aiModalBackdrop">
+    <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+      <div class="card-header">
+        <h2 id="aiModalTitle">AI Sozlamalari</h2>
+        <button class="icon-btn" id="closeAiModalBtn" type="button" aria-label="Yopish">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="info-banner hidden" id="envKeyBanner"></div>
+
+        <label class="field">
+          <span>AI Provayder</span>
+          <select id="providerSelect">
+            <option value="gemini">Google Gemini (Tavsiya etiladi)</option>
+            <option value="openai">OpenAI (ChatGPT API)</option>
+            <option value="custom">Maxsus / OpenAI-mos (Groq, DeepSeek, OpenRouter, Ollama)</option>
+            <option value="demo">Demo namuna rejimi (kalitsiz sinov)</option>
+          </select>
+        </label>
+
+        <div id="apiKeyFields">
+          <label class="field" id="baseUrlField" style="display:none">
+            <span>API Base URL</span>
+            <input type="url" id="baseUrlInput" placeholder="https://api.groq.com/openai/v1 yoki http://localhost:11434/v1" />
+          </label>
+
+          <label class="field">
+            <span>Model nomi</span>
+            <input type="text" id="modelInput" placeholder="gemini-3.5-flash-lite" />
+          </label>
+
+          <label class="field">
+            <span>API Kalit (faqat sizning brauzeringizda saqlanadi)</span>
+            <input type="password" id="apiKeyInput" placeholder="AIza... yoki sk-..." autocomplete="off" />
+          </label>
+
+          <label class="field">
+            <span>Bitta so‘rovdagi savollar soni (batch)</span>
+            <select id="batchSizeSelect">
+              <option value="5">5 ta (juda aniq)</option>
+              <option value="8" selected>8 ta (muvozanatli)</option>
+              <option value="12">12 ta (tezroq)</option>
+            </select>
+          </label>
+        </div>
+
+        <p class="muted small-note">
+          Eslatma: Google AI Studio (<a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com</a>) orqali bepul Gemini API kalit olishingiz mumkin. Kalitsiz sinash uchun esa <strong>Demo namuna rejimi</strong>ni tanlab, “Namuna savollarni yuklash” tugmasidan foydalaning.
+        </p>
+      </div>
+
+      <div class="modal-footer">
+        <button class="secondary-btn" id="cancelAiModalBtn" type="button">Bekor qilish</button>
+        <button class="primary-btn" id="saveAiModalBtn" type="button">Saqlash</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT QUESTION MODAL -->
+  <div class="modal-backdrop hidden" id="editModalBackdrop">
+    <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+      <div class="card-header">
+        <h2 id="editModalTitle">Savolni tahrirlash</h2>
+        <button class="icon-btn" id="closeEditModalBtn" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>Savol matni</span>
+          <textarea id="editQuestionInput" rows="3"></textarea>
+        </label>
+        <label class="field">
+          <span>To‘g‘ri javob (1 ta)</span>
+          <input type="text" id="editCorrectInput" />
+        </label>
+        <label class="field">
+          <span>Noto‘g‘ri javob 1</span>
+          <input type="text" id="editWrong1Input" />
+        </label>
+        <label class="field">
+          <span>Noto‘g‘ri javob 2</span>
+          <input type="text" id="editWrong2Input" />
+        </label>
+        <label class="field">
+          <span>Noto‘g‘ri javob 3</span>
+          <input type="text" id="editWrong3Input" />
+        </label>
+        <label class="field">
+          <span>Izoh</span>
+          <textarea id="editExplanationInput" rows="2"></textarea>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="secondary-btn" id="cancelEditModalBtn" type="button">Bekor qilish</button>
+        <button class="primary-btn" id="saveEditModalBtn" type="button">O‘zgarishlarni saqlash</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPORT MODAL -->
+  <div class="modal-backdrop hidden" id="exportModalBackdrop">
+    <div class="modal card modal-sm" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+      <div class="card-header">
+        <h2 id="exportModalTitle">Testni yuklab olish / Chop etish</h2>
+        <button class="icon-btn" id="closeExportModalBtn" type="button">✕</button>
+      </div>
+      <div class="modal-body export-options">
+        <button class="secondary-btn full-width" id="exportTxtWithKeyBtn" type="button">TXT yuklab olish (Javob kaliti bilan)</button>
+        <button class="secondary-btn full-width" id="exportTxtNoKeyBtn" type="button">TXT yuklab olish (Faqat test savollari)</button>
+        <button class="secondary-btn full-width" id="exportJsonBtn" type="button">JSON formatida yuklab olish</button>
+        <button class="primary-btn full-width" id="printWithKeyBtn" type="button">Chop etish / PDF (Javob kaliti bilan)</button>
+        <button class="secondary-btn full-width" id="printNoKeyBtn" type="button">Chop etish / PDF (Javob kalitisiz)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

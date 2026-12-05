@@ -1,0 +1,13 @@
+{
+  "name": "test-ai",
+  "version": "1.0.0",
+  "description": "test.ai - Universitet yakuniy imtihon testlarini AI yordamida yaratish va yechish platformasi",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
