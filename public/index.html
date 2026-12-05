@@ -92,25 +92,31 @@
               </svg>
             </div>
             <div class="dropzone-title">Faylni shu yerga tashlang yoki <button type="button" class="link-btn" id="browseFileBtn">kompyuterdan tanlang</button></div>
-            <div class="dropzone-sub">Qo‘llab-quvvatlanadi: DOCX, PDF, TXT, MD, CSV, JSON</div>
+            <div class="dropzone-sub">Qo‘llab-quvvatlanadi: HTML, DOCX, PDF, TXT, MD, CSV, JSON</div>
             <div class="file-status hidden" id="fileStatus"></div>
           </div>
 
           <div class="field">
             <div class="label-row">
-              <span>Yoki savollar matnini bu yerga joylang</span>
-              <span class="hint-text">Har bir savol raqamlangan (1., 2.) yoki alohida qatorda bo‘lishi mumkin</span>
+              <span>Yoki savollar matni / HTML kodini bu yerga joylang</span>
+              <span class="hint-text">Oddiy matn yoki to‘g‘ridan-to‘g‘ri HTML kod (&lt;div&gt;, &lt;table&gt;, &lt;li&gt;) ham bo‘laveradi</span>
             </div>
             <textarea id="rawQuestionsInput" rows="10" placeholder="1. Algoritmning asimptotik murakkabligi nima?
 2. SQL tilida jadvallarni birlashtirish uchun qaysi operator ishlatiladi?
-3. HTTP protokolida resurs yaratilganda qaysi status kod qaytadi?"></textarea>
+...yoki HTML kodni (<div>...</div>, <table>...</table>) shu yerga tashlang"></textarea>
           </div>
 
           <div class="options-row">
-            <label class="checkbox-label">
-              <input type="checkbox" id="stripOptionsCheckbox" checked />
-              <span>Eski A/B/C/D variantlarni tozalash (faqat savol matnini qoldirish)</span>
-            </label>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <label class="checkbox-label">
+                <input type="checkbox" id="stripOptionsCheckbox" checked />
+                <span>Eski A/B/C/D variantlarni tozalash (faqat savol matnini qoldirish)</span>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="aiHtmlParseCheckbox" checked />
+                <span>HTML kod bo‘lsa AI yordamida tozalab savollarni ajratish</span>
+              </label>
+            </div>
             <button class="secondary-btn" id="parseTextBtn" type="button">Savollarni ajratib olish</button>
           </div>
         </div>

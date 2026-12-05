@@ -177,6 +177,34 @@ function fileToBase64(file) {
   });
 }
 
+function canUseRealAi() {
+  const { provider, apiKey } = state.ai;
+  if (provider === 'demo') return false;
+  return (
+    Boolean(apiKey) ||
+    (provider === 'gemini' && state.envKeys.gemini) ||
+    (provider === 'openai' && state.envKeys.openai) ||
+    (provider === 'custom' && state.envKeys.custom)
+  );
+}
+
+async function extractHtmlWithAi(html) {
+  const res = await fetch('/api/extract-html-ai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      html,
+      provider: state.ai.provider,
+      apiKey: state.ai.apiKey,
+      model: state.ai.model,
+      baseUrl: state.ai.baseUrl
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'HTML dan savollarni ajratib bo‘lmadi.');
+  return data.questions || [];
+}
+
 async function handleUploadedFile(file) {
   if (!file) return;
   const statusEl = $('fileStatus');
@@ -226,12 +254,28 @@ async function handleUploadedFile(file) {
       }
     }
 
-    $('rawQuestionsInput').value = data.text || '';
-    setParsedQuestions(data.questions || []);
-
     if (!$('testTitleInput').value.trim()) {
       $('testTitleInput').value = file.name.replace(/\.[^.]+$/, '');
     }
+
+    if (data.isHtml && $('aiHtmlParseCheckbox').checked && canUseRealAi()) {
+      statusEl.textContent = `${file.name}: HTML kod AI orqali tozalanib savollar ajratilmoqda...`;
+      try {
+        const aiQs = await extractHtmlWithAi(data.rawHtml || data.text || '');
+        if (aiQs.length > 0) {
+          $('rawQuestionsInput').value = aiQs.map((q, i) => `${i + 1}. ${q}`).join('\n');
+          setParsedQuestions(aiQs);
+          statusEl.textContent = `✓ ${file.name} (AI HTML): ${aiQs.length} ta savol ajratildi`;
+          showToast(`HTML fayldan ${aiQs.length} ta savol ajratildi!`, 'success');
+          return;
+        }
+      } catch (aiErr) {
+        showToast(`AI HTML ajratishda xato (${aiErr.message}), oddiy HTML ajratish qo‘llandi.`, 'info');
+      }
+    }
+
+    $('rawQuestionsInput').value = data.text || '';
+    setParsedQuestions(data.questions || []);
 
     statusEl.textContent = `✓ ${file.name}: ${data.count} ta savol topildi`;
     showToast(`${data.count} ta savol ajratib olindi!`, 'success');
@@ -244,24 +288,49 @@ async function handleUploadedFile(file) {
 async function parseRawTextarea() {
   const text = $('rawQuestionsInput').value;
   if (!text.trim()) {
-    showToast('Iltimos, avval savollar matnini kiriting.', 'error');
+    showToast('Iltimos, avval savollar matnini yoki HTML kodni kiriting.', 'error');
     return;
   }
-  const res = await fetch('/api/parse-text', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      text,
-      stripExistingOptions: $('stripOptionsCheckbox').checked
-    })
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    showToast(data.error || 'Ajratishda xato.', 'error');
-    return;
+  const btn = $('parseTextBtn');
+  const origLabel = btn.textContent;
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/parse-text', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text,
+        stripExistingOptions: $('stripOptionsCheckbox').checked
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'Ajratishda xato.');
+    }
+
+    if (data.isHtml && $('aiHtmlParseCheckbox').checked && canUseRealAi()) {
+      btn.textContent = 'HTML tahlil qilinmoqda...';
+      try {
+        const aiQs = await extractHtmlWithAi(text);
+        if (aiQs.length > 0) {
+          setParsedQuestions(aiQs);
+          showToast(`HTML koddan ${aiQs.length} ta toza savol ajratildi!`, 'success');
+          return;
+        }
+      } catch (aiErr) {
+        showToast(`AI HTML xatosi (${aiErr.message}), oddiy ajratish qo‘llandi.`, 'info');
+      }
+    }
+
+    setParsedQuestions(data.questions || []);
+    showToast(`${data.count} ta savol ajratildi.`, 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origLabel;
   }
-  setParsedQuestions(data.questions || []);
-  showToast(`${data.count} ta savol ajratildi.`, 'success');
 }
 
 function setParsedQuestions(questions) {
