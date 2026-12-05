@@ -373,13 +373,19 @@ async function generateTest() {
   percentText.textContent = '0%';
   statusText.textContent = `AI ${questions.length} ta savolni yechmoqda...`;
 
+  const allGenerated = [];
+  const total = questions.length;
+
   try {
-    // Send small chunks (max 5 questions per request) so Vercel Hobby 10s timeout never triggers
-    const chunkSize = Math.min(Math.max(Number(state.ai.batchSize) || 5, 1), 5);
-    const allGenerated = [];
-    const total = questions.length;
+    // Larger chunks on localhost (fast), smaller chunks on Vercel (stays under 10s limit)
+    const isLocal = ['127.0.0.1', 'localhost'].includes(window.location.hostname);
+    const maxChunk = isLocal ? 10 : 5;
+    const chunkSize = Math.min(Math.max(Number(state.ai.batchSize) || maxChunk, 1), maxChunk);
 
     for (let start = 0; start < total; start += chunkSize) {
+      if (start > 0) {
+        await new Promise((r) => setTimeout(r, 350));
+      }
       const chunk = questions.slice(start, start + chunkSize);
 
       const res = await fetch('/api/generate-test', {
@@ -474,7 +480,24 @@ async function generateTest() {
     await loadTestsLibrary();
     openTestInPlayer(createdTest);
   } catch (err) {
-    showToast(err.message, 'error');
+    if (allGenerated.length > 0) {
+      const partialTest = {
+        id: crypto.randomUUID(),
+        title: `${title} (${allGenerated.length}/${total})`,
+        subject,
+        provider: state.ai.provider,
+        model: state.ai.model,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        questions: allGenerated,
+        attempts: []
+      };
+      upsertLocalTest(partialTest);
+      await loadTestsLibrary();
+      showToast(`Xato yuz berdi, lekin ${allGenerated.length} ta tayyor savol saqlandi: ${err.message}`, 'error');
+    } else {
+      showToast(err.message, 'error');
+    }
     if (err.message.toLowerCase().includes('kalit')) {
       openAiModal();
     }
