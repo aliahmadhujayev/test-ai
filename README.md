@@ -24,3 +24,10 @@ Universitet yakuniy imtihon testlarini sun'iy intellekt (AI) yordamida yaratish 
    ```
 
 3. Brauzerda oching: `http://127.0.0.1:3000`
+
+## Vercel’ga joylash (Hosting)
+
+1. Vercel’da **Add New Project** → `test-ai` repozitoriysini tanlang.
+2. **Environment Variables** bo‘limiga `GEMINI_API_KEY` qo‘shing (yoki sayt ichidagi **AI Sozlamalari** dan kiriting).
+3. **Deploy** tugmasini bosing. Testlar brauzerning `localStorage` xotirasida saqlanadi.
+

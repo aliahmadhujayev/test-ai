@@ -318,7 +318,40 @@ function renderParsedQuestions() {
   });
 }
 
-// AI Test Generation (NDJSON streaming)
+// LocalStorage Test Persistence (guarantees persistence on Vercel serverless)
+const TESTS_STORAGE_KEY = 'testai_saved_tests';
+
+function loadLocalTests() {
+  try {
+    const raw = localStorage.getItem(TESTS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalTests(tests) {
+  try {
+    localStorage.setItem(TESTS_STORAGE_KEY, JSON.stringify(tests));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function upsertLocalTest(test) {
+  const list = loadLocalTests();
+  const idx = list.findIndex((t) => t.id === test.id);
+  if (idx >= 0) list[idx] = test;
+  else list.unshift(test);
+  saveLocalTests(list);
+}
+
+function removeLocalTest(id) {
+  saveLocalTests(loadLocalTests().filter((t) => t.id !== id));
+}
+
+// AI Test Generation (chunked requests + NDJSON streaming for Vercel compatibility)
 async function generateTest() {
   const questions = state.parsedQuestions.map((q) => q.trim()).filter(Boolean);
   if (questions.length === 0) {
@@ -326,6 +359,8 @@ async function generateTest() {
     return;
   }
 
+  const title = $('testTitleInput').value.trim() || 'Yakuniy imtihon testi';
+  const subject = $('testSubjectInput').value.trim();
   const genBtn = $('generateTestBtn');
   const panel = $('generationProgressPanel');
   const fill = $('generationProgressFill');
@@ -339,59 +374,102 @@ async function generateTest() {
   statusText.textContent = `AI ${questions.length} ta savolni yechmoqda...`;
 
   try {
-    const res = await fetch('/api/generate-test', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: $('testTitleInput').value.trim() || 'Yakuniy imtihon testi',
-        subject: $('testSubjectInput').value.trim(),
-        questions,
-        provider: state.ai.provider,
-        apiKey: state.ai.apiKey,
-        model: state.ai.model,
-        baseUrl: state.ai.baseUrl,
-        batchSize: state.ai.batchSize
-      })
-    });
+    // Send small chunks (max 5 questions per request) so Vercel Hobby 10s timeout never triggers
+    const chunkSize = Math.min(Math.max(Number(state.ai.batchSize) || 5, 1), 5);
+    const allGenerated = [];
+    const total = questions.length;
 
-    if (!res.ok) {
-      throw new Error(`Server xatosi (${res.status})`);
-    }
+    for (let start = 0; start < total; start += chunkSize) {
+      const chunk = questions.slice(start, start + chunkSize);
 
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let createdTest = null;
+      const res = await fetch('/api/generate-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          subject,
+          questions: chunk,
+          provider: state.ai.provider,
+          apiKey: state.ai.apiKey,
+          model: state.ai.model,
+          baseUrl: state.ai.baseUrl,
+          batchSize: chunkSize,
+          save: false
+        })
+      });
 
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
+      if (!res.ok) {
+        throw new Error(`Server xatosi (${res.status})`);
+      }
 
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        const evt = JSON.parse(line);
-        if (evt.type === 'progress') {
-          const pct = Math.round((evt.processed / evt.total) * 100);
-          fill.style.width = `${pct}%`;
-          percentText.textContent = `${pct}%`;
-          statusText.textContent = `${evt.processed} / ${evt.total} ta savol (1 to‘g‘ri + 3 noto‘g‘ri) tayyor...`;
-        } else if (evt.type === 'done') {
-          fill.style.width = '100%';
-          percentText.textContent = '100%';
-          createdTest = evt.test;
-        } else if (evt.type === 'error') {
-          throw new Error(evt.error);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let chunkResult = null;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          const evt = JSON.parse(line);
+          if (evt.type === 'progress') {
+            const doneCount = start + evt.processed;
+            const pct = Math.round((doneCount / total) * 100);
+            fill.style.width = `${pct}%`;
+            percentText.textContent = `${pct}%`;
+            statusText.textContent = `${doneCount} / ${total} ta savol (1 to‘g‘ri + 3 noto‘g‘ri) tayyor...`;
+          } else if (evt.type === 'done') {
+            chunkResult = evt.questions || evt.test?.questions || [];
+          } else if (evt.type === 'error') {
+            throw new Error(evt.error);
+          }
         }
       }
+
+      if (!chunkResult || chunkResult.length === 0) {
+        throw new Error('Test yaratish yakunlanmadi.');
+      }
+
+      allGenerated.push(...chunkResult);
+      const donePct = Math.round((allGenerated.length / total) * 100);
+      fill.style.width = `${donePct}%`;
+      percentText.textContent = `${donePct}%`;
+      statusText.textContent = `${allGenerated.length} / ${total} ta savol tayyor...`;
     }
 
-    if (!createdTest) {
-      throw new Error('Test yaratish yakunlanmadi.');
+    // Save completed test to backend (for local node) and localStorage (for Vercel)
+    let createdTest = {
+      id: crypto.randomUUID(),
+      title,
+      subject,
+      provider: state.ai.provider,
+      model: state.ai.model,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      questions: allGenerated,
+      attempts: []
+    };
+
+    try {
+      const saveRes = await fetch('/api/tests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(createdTest)
+      });
+      if (saveRes.ok) {
+        const savedData = await saveRes.json();
+        if (savedData?.test) createdTest = savedData.test;
+      }
+    } catch {
+      // Fallback to localStorage only
     }
 
+    upsertLocalTest(createdTest);
     showToast(`Test tayyor! ${createdTest.questions.length} ta savol yaratildi.`, 'success');
     await loadTestsLibrary();
     openTestInPlayer(createdTest);
@@ -410,15 +488,28 @@ async function generateTest() {
 
 // Library
 async function loadTestsLibrary() {
+  const localMap = new Map(loadLocalTests().map((t) => [t.id, t]));
   try {
     const res = await fetch('/api/tests');
-    const data = await res.json();
-    state.tests = data.tests || [];
-    $('libraryCountBadge').textContent = String(state.tests.length);
-    renderLibrary();
-  } catch (err) {
-    showToast('Testlar ro‘yxatini yuklab bo‘lmadi.', 'error');
+    if (res.ok) {
+      const data = await res.json();
+      for (const serverTest of data.tests || []) {
+        const localTest = localMap.get(serverTest.id);
+        if (!localTest || new Date(serverTest.updatedAt || 0) >= new Date(localTest.updatedAt || 0)) {
+          localMap.set(serverTest.id, serverTest);
+        }
+      }
+    }
+  } catch {
+    // Use localStorage tests if API unavailable
   }
+  const merged = [...localMap.values()].sort(
+    (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+  );
+  state.tests = merged;
+  saveLocalTests(merged);
+  $('libraryCountBadge').textContent = String(state.tests.length);
+  renderLibrary();
 }
 
 function renderLibrary() {
@@ -465,7 +556,8 @@ function renderLibrary() {
     card.querySelector('.open-btn').addEventListener('click', () => openTestInPlayer(test));
     card.querySelector('.del-btn').addEventListener('click', async () => {
       if (!confirm(`"${test.title}" testini o‘chirmoqchimisiz?`)) return;
-      await fetch(`/api/tests/${encodeURIComponent(test.id)}`, { method: 'DELETE' });
+      removeLocalTest(test.id);
+      await fetch(`/api/tests/${encodeURIComponent(test.id)}`, { method: 'DELETE' }).catch(() => {});
       showToast('Test o‘chirildi.', 'success');
       loadTestsLibrary();
     });
@@ -688,13 +780,15 @@ async function finishExam() {
   $('resultsStatsText').textContent = `${correct} ta to‘g‘ri • ${wrong} ta xato • ${skipped} ta javobsiz (jami ${questions.length})`;
   $('retryWrongBtn').classList.toggle('hidden', wrong + skipped === 0);
 
-  // Save attempt to backend
+  // Save attempt to localStorage + backend
   if (state.activeTest && state.sessionQuestions.length === state.activeTest.questions.length) {
     const attempts = [
       { date: new Date().toISOString(), percent, correct, total: questions.length },
       ...(state.activeTest.attempts || []).slice(0, 9)
     ];
     state.activeTest.attempts = attempts;
+    state.activeTest.updatedAt = new Date().toISOString();
+    upsertLocalTest(state.activeTest);
     fetch(`/api/tests/${encodeURIComponent(state.activeTest.id)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -811,6 +905,8 @@ async function saveEditedQuestion() {
     const origIdx = state.activeTest.questions.findIndex((item) => item.id === q.id);
     if (origIdx !== -1) {
       state.activeTest.questions[origIdx] = updatedQ;
+      state.activeTest.updatedAt = new Date().toISOString();
+      upsertLocalTest(state.activeTest);
       await fetch(`/api/tests/${encodeURIComponent(state.activeTest.id)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
